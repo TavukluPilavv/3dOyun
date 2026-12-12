@@ -3,8 +3,7 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
 
 permissions:
   contents: read
@@ -27,41 +26,54 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      # Do not use android-actions/setup-android here: it invokes sdkmanager
-      # with a legacy "tools" package on this runner image, which fails.
-      - name: Install Android SDK packages directly
+      - name: Install Android SDK packages
         shell: bash
         run: |
           set -e
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "Android sdkmanager was not found under $ANDROID_HOME/cmdline-tools"
-            exit 1
-          fi
-          echo "Using sdkmanager: $SDKMANAGER"
-          # sdkmanager may close stdin after accepting licenses; "yes" then
-          # receives SIGPIPE (Broken pipe). Ignore yes's exit, but check sdkmanager.
-          set +o pipefail
-          if yes | "$SDKMANAGER" --licenses; then
-            echo "Android SDK licenses accepted."
-          else
-            echo "sdkmanager license acceptance failed."
-            exit 1
-          fi
-          set -o pipefail
-          "$SDKMANAGER" \
+          test -n "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" --install \
             "platform-tools" \
             "platforms;android-34" \
             "build-tools;34.0.0" \
             "ndk;23.2.8568313" \
             "cmake;3.10.2.4988404"
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          test -d "$ANDROID_HOME/platforms/android-34"
+          test -d "$ANDROID_HOME/build-tools/34.0.0"
+          test -d "$ANDROID_HOME/ndk/23.2.8568313"
 
-      - name: Configure Godot Android export
+      - name: Install Godot 4.3 and export templates
+        shell: bash
+        run: |
+          set -e
+          mkdir -p "$HOME/godot" "$HOME/.local/share/godot/export_templates"
+          curl -L --fail --retry 3 \
+            https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip \
+            -o "$HOME/godot/godot.zip"
+          unzip -oq "$HOME/godot/godot.zip" -d "$HOME/godot"
+          chmod +x "$HOME/godot/Godot_v4.3-stable_linux.x86_64"
+          echo "$HOME/godot" >> "$GITHUB_PATH"
+
+          curl -L --fail --retry 3 \
+            https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz \
+            -o "$HOME/godot/templates.tpz"
+          mkdir -p "$HOME/godot/templates"
+          unzip -oq "$HOME/godot/templates.tpz" -d "$HOME/godot/templates"
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
+          if [ -d "$HOME/godot/templates/templates" ]; then
+            cp -a "$HOME/godot/templates/templates/." "$HOME/.local/share/godot/export_templates/4.3.stable/"
+          else
+            cp -a "$HOME/godot/templates/." "$HOME/.local/share/godot/export_templates/4.3.stable/"
+          fi
+
+      - name: Configure Android signing and SDK paths
         shell: bash
         run: |
           set -e
           mkdir -p "$HOME/.config/godot" "$HOME/.android"
-          keytool -genkeypair -v \
+          keytool -genkeypair -noprompt \
             -keystore "$HOME/.android/debug.keystore" \
             -storepass android \
             -alias androiddebugkey \
@@ -78,22 +90,29 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
-      - name: Export Godot Android project
-        uses: firebelley/godot-export@v5.2.0
-        with:
-          godot_executable_download_url: https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
-          godot_export_templates_download_url: https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
-          relative_project_path: ./
-          use_preset_export_path: true
-          export_debug: true
-          cache: false
-          verbose: true
-
-      - name: Verify APK
+      - name: Start ADB and verify Android toolchain
         shell: bash
         run: |
+          set -e
+          "$ANDROID_HOME/platform-tools/adb" kill-server || true
+          "$ANDROID_HOME/platform-tools/adb" start-server
+          "$ANDROID_HOME/platform-tools/adb" version
+          java -version
+          "$HOME/godot/Godot_v4.3-stable_linux.x86_64" --version
+
+      - name: Import Godot project
+        run: |
+          "$HOME/godot/Godot_v4.3-stable_linux.x86_64" --headless --editor --path . --quit
+
+      - name: Export Android APK
+        shell: bash
+        run: |
+          set -e
+          mkdir -p build
+          "$HOME/godot/Godot_v4.3-stable_linux.x86_64" \
+            --headless --path . --verbose \
+            --export-debug "Android" "build/3dOyun.apk"
           test -s build/3dOyun.apk
-          file build/3dOyun.apk
           ls -lh build/3dOyun.apk
 
       - name: Upload Android APK
