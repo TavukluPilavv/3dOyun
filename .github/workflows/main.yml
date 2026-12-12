@@ -23,12 +23,13 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android SDK components required by Godot 4.3
+      - name: Set up Android SDK command-line tools
         uses: android-actions/setup-android@v3
+
       - name: Install Android platform, build tools, NDK and CMake
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;23.2.8568313" "cmake;3.10.2.4988404"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;23.2.8568313" "cmake;3.10.2.4988404"
 
       - name: Configure Godot Android export settings
         shell: bash
