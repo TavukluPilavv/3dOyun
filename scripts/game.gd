@@ -253,7 +253,7 @@ func _sink_ship() -> void:
 func _add_floating_supplies() -> void:
 	for i in range(18):
 		var supply := _make_supply(ITEMS[rng.randi_range(0, 3)])
-		supply.position = Vector3(rng.randf_range(-22, 22), 0.25, rng.randf_range(-24, 24))
+		supply.position = Vector3(rng.randf_range(-5.5, 5.5), 0.25, rng.randf_range(-5.5, 5.5))
 		add_child(supply)
 
 func _make_supply(item_name: String) -> Area3D:
@@ -288,7 +288,7 @@ func _on_supply_body_entered(body: Node3D, supply: Area3D) -> void:
 	_show_message("%s toplandı!" % item_name)
 	supply.queue_free()
 	var replacement := _make_supply(ITEMS[rng.randi_range(0, 3)])
-	replacement.position = Vector3(rng.randf_range(-28, 28), 0.25, rng.randf_range(-28, 28))
+	replacement.position = Vector3(rng.randf_range(-5.5, 5.5), 0.25, rng.randf_range(-5.5, 5.5))
 	add_child(replacement)
 
 func _build_hud() -> void:
@@ -380,8 +380,8 @@ func _update_player(delta: float) -> void:
 		var move := Vector3(direction.x, 0, direction.y).normalized()
 		player_node.position += move * 4.2 * delta
 		player_node.rotation.y = lerp_angle(player_node.rotation.y, atan2(move.x, move.z), delta * 8.0)
-	player_node.position.x = clampf(player_node.position.x, -1.55, 1.55)
-	player_node.position.z = clampf(player_node.position.z, -1.1, 1.1)
+	player_node.position.x = clampf(player_node.position.x, -6.0, 6.0)
+	player_node.position.z = clampf(player_node.position.z, -6.0, 6.0)
 	player_node.position.y = 0.12 + sin(Time.get_ticks_msec() * 0.0018) * 0.045
 	if is_instance_valid(camera_node):
 		camera_node.position = Vector3(0, 5.0, 8.5)
