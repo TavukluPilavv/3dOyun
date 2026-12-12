@@ -13,6 +13,10 @@ jobs:
   android:
     name: Export Android APK
     runs-on: ubuntu-latest
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -23,17 +27,30 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK command-line tools
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android platform, build tools, NDK and CMake
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;23.2.8568313" "cmake;3.10.2.4988404"
-
-      - name: Configure Godot Android export settings
+      # Do not use android-actions/setup-android here: it invokes sdkmanager
+      # with a legacy "tools" package on this runner image, which fails.
+      - name: Install Android SDK packages directly
         shell: bash
         run: |
+          set -e
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Android sdkmanager was not found under $ANDROID_HOME/cmdline-tools"
+            exit 1
+          fi
+          echo "Using sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "ndk;23.2.8568313" \
+            "cmake;3.10.2.4988404"
+
+      - name: Configure Godot Android export
+        shell: bash
+        run: |
+          set -e
           mkdir -p "$HOME/.config/godot" "$HOME/.android"
           keytool -genkeypair -v \
             -keystore "$HOME/.android/debug.keystore" \
@@ -63,12 +80,14 @@ jobs:
           cache: false
           verbose: true
 
-      - name: Verify APK exists
+      - name: Verify APK
+        shell: bash
         run: |
           test -s build/3dOyun.apk
+          file build/3dOyun.apk
           ls -lh build/3dOyun.apk
 
-      - name: Upload APK artifact
+      - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: 3dOyun-Android-APK
