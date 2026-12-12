@@ -39,7 +39,16 @@ jobs:
             exit 1
           fi
           echo "Using sdkmanager: $SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses >/dev/null
+          # sdkmanager may close stdin after accepting licenses; "yes" then
+          # receives SIGPIPE (Broken pipe). Ignore yes's exit, but check sdkmanager.
+          set +o pipefail
+          if yes | "$SDKMANAGER" --licenses; then
+            echo "Android SDK licenses accepted."
+          else
+            echo "sdkmanager license acceptance failed."
+            exit 1
+          fi
+          set -o pipefail
           "$SDKMANAGER" \
             "platform-tools" \
             "platforms;android-34" \
