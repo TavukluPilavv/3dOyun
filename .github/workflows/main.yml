@@ -32,6 +32,27 @@ jobs:
         run: |
           sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
+      - name: Configure Godot Android export
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.config/godot" "$HOME/.android"
+          keytool -genkeypair -v \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA -keysize 2048 -validity 10000
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
       - name: Export Godot Android project
         uses: firebelley/godot-export@v5.2.0
         with:
@@ -40,12 +61,12 @@ jobs:
           relative_project_path: ./
           use_preset_export_path: true
           export_debug: true
-          cache: true
+          cache: false
           verbose: true
 
       - name: Verify APK exists
         run: |
-          test -f build/3dOyun.apk
+          test -s build/3dOyun.apk
           ls -lh build/3dOyun.apk
 
       - name: Upload APK artifact
