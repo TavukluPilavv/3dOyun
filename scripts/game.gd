@@ -25,6 +25,8 @@ var camera_node: Camera3D
 var hud: CanvasLayer
 var status_label: Label
 var inventory_label: Label
+var inventory_grid: GridContainer
+var inventory_slots: Array[Label] = []
 var action_label: Label
 var fishing_button: Button
 var joystick_knob: Panel
@@ -299,7 +301,7 @@ func _build_hud() -> void:
 	hud.add_child(root)
 	var top := PanelContainer.new()
 	top.position = Vector2(18, 16)
-	top.custom_minimum_size = Vector2(330, 118)
+	top.custom_minimum_size = Vector2(350, 205)
 	root.add_child(top)
 	var top_box := VBoxContainer.new()
 	top.add_child(top_box)
@@ -309,6 +311,18 @@ func _build_hud() -> void:
 	inventory_label = Label.new()
 	inventory_label.add_theme_font_size_override("font_size", 15)
 	top_box.add_child(inventory_label)
+	inventory_grid = GridContainer.new()
+	inventory_grid.columns = 5
+	inventory_grid.add_theme_constant_override("h_separation", 5)
+	inventory_grid.add_theme_constant_override("v_separation", 4)
+	top_box.add_child(inventory_grid)
+	for slot_index in range(SLOT_COUNT):
+		var slot := Label.new()
+		slot.text = "[ boş ]"
+		slot.custom_minimum_size = Vector2(62, 22)
+		slot.add_theme_font_size_override("font_size", 12)
+		inventory_grid.add_child(slot)
+		inventory_slots.append(slot)
 	var hint := Label.new()
 	hint.text = "WASD / Joystick: Hareket"
 	top_box.add_child(hint)
@@ -421,11 +435,16 @@ func _add_item(item_name: String, amount: int) -> void:
 func _update_inventory_ui() -> void:
 	var total := 0
 	var parts: Array[String] = []
+	var slot_items: Array[String] = []
 	for key in inventory.keys():
 		var count := int(inventory[key])
 		total += count
 		parts.append("%s x%d" % [str(key), count])
+		for unit in range(count):
+			slot_items.append(str(key))
 	inventory_label.text = "ENVANTER %d/%d  |  %s" % [total, SLOT_COUNT, "  ".join(parts)]
+	for i in range(inventory_slots.size()):
+		inventory_slots[i].text = slot_items[i] if i < slot_items.size() else "[ boş ]"
 
 func _on_fishing_pressed() -> void:
 	if fishing_active:
